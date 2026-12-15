@@ -44,10 +44,10 @@ android {
     }
     signingConfigs {
         debug {
-            storeFile file("../debug-yabara.keystore")
-            storePassword "android"
-            keyAlias "androiddebugkey"
-            keyPassword "android"
+            //storeFile file("../debug-yabara.keystore")
+           // storePassword "android"
+            //keyAlias "androiddebugkey"
+            //keyPassword "android"
         }
 
         pro {
@@ -124,7 +124,7 @@ android {
         multiDexEnabled true
         vectorDrawables.useSupportLibrary = true
         signingConfig signingConfigs.pro
-        buildConfigField "int", "MAX_FREE_GAMES", "3"
+        buildConfigField "int", "MAX_FREE_GAMES", "999"
         // OAuth client of type "TVs and Limited Input devices" used for Google sign-in on
         // Google Play Games on PC, where on-device Google account tokens are unavailable.
         // Set in ~/.gradle/gradle.properties locally, or via environment variables on CI.
@@ -508,5 +508,5 @@ task authPackageCoverageReport(type: JacocoReport) {
 
 
 // ADD THIS AT THE BOTTOM
-apply plugin: 'com.google.gms.google-services'
+//apply plugin: 'com.google.gms.google-services'
 apply plugin: 'kotlin-android'
