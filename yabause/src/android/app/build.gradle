@@ -22,7 +22,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-    id("com.google.firebase.crashlytics")
+   // id("com.google.firebase.crashlytics")
     id 'org.jetbrains.kotlin.kapt'
     id("jacoco")
 }
@@ -146,7 +146,7 @@ android {
             // For ndk-build, instead use ndkBuild {}
             cmake {
 
-                //cd  Passes optional arguments to CMake.
+                cd  Passes optional arguments to CMake.
                 arguments "-DANDROID_ABI=armeabi-v7a","-DANDROID_NATIVE_API_LEVEL=19","-DYAB_PORTS=android",
                         "-DYAB_WANT_C68K=FALSE","-DYAB_WANT_ARM7=TRUE","-DYAB_WANT_DYNAREC_DEVMIYAX=TRUE",
                         "-DANDROID_FORCE_ARM_BUILD=FALSE","-DCMAKE_BUILD_TYPE=Release"
