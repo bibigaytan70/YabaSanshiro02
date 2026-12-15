@@ -1,0 +1,47 @@
+name: Build YabaSanshiro ARMv7 APK (Auto-Download)
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_url:
+        description: 'Enlace directo al .zip o .tar.gz de yabasanshiro.com'
+        required: true
+        default: 'https://yabasanshiro.com'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download and Extract Source
+        run: |
+          curl -L "${{ github.event.inputs.source_url }}" -o source_archive
+          mkdir src_dir
+          tar -xf source_archive -C src_dir --strip-components=1 || unzip -q source_archive -d src_dir
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK and CMake
+        run: |
+          sdkmanager "ndk;25.2.9519653" "cmake;3.22.1"
+
+      - name: Find gradlew and Build Debug APK (ARMv7)
+        run: |
+          GRADLE_DIR=$(find src_dir -name "gradlew" -printf "%h\n" | head -n 1)
+          echo "Compilando en: $GRADLE_DIR"
+          cd "$GRADLE_DIR"
+          chmod +x gradlew
+          ./gradlew assembleDebug -Pandroid.injected.build.abi=armeabi-v7a
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: yabasanshiro-armv7-apk
+          path: "**/build/outputs/apk/**/*.apk"
