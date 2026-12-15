@@ -183,8 +183,9 @@ android {
             resValue "string", "app_name", "Yaba Sanshiro 2"
         }
         pro {
-            minifyEnabled true
-            shrinkResources true
+            signingConfig signingConfigs.debug
+            minifyEnabled false
+            shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
             applicationIdSuffix ".pro"
             versionNameSuffix '-PRO'
