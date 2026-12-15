@@ -171,7 +171,7 @@ android {
             firebaseCrashlytics {
                 nativeSymbolUploadEnabled true
                 unstrippedNativeLibsDir  file("$projectDir/unstripped")
-           /* }
+            } */
             ndk{
                 debugSymbolLevel 'FULL'
             }
@@ -196,7 +196,7 @@ android {
             firebaseCrashlytics {
                 nativeSymbolUploadEnabled true
                 unstrippedNativeLibsDir  file("$projectDir/unstripped")
-           /* }
+           } */
             ndk{
                 debugSymbolLevel 'FULL'
             }
