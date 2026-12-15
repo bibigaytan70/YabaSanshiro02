@@ -8916,7 +8916,7 @@ void VIDVulkan::generateSubRenderTarget(int width, int height) {
   attchmentDescriptions[1].format = fbDepthFormat;
   attchmentDescriptions[1].samples = VK_SAMPLE_COUNT_1_BIT;
   attchmentDescriptions[1].loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-  attchmentDescriptions[1].storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+  attchmentDescriptions[1].storeOp = VK_ATTACHMENT_STORE_OP_STORE ;
   // VDP2 Window uses stencil bits 0/1 (set by VdpPipelineWindow with
   // compareOp=ALWAYS + passOp=REPLACE; bits 2..7 used by sprite shadow /
   // priority paths). The previous LOAD here preserved stencil between
