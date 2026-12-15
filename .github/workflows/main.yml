@@ -1,47 +1,47 @@
-name: Build YabaSanshiro ARMv7 APK (Auto-Download)
+name: Descargar y Guardar Código en el Repo
 
 on:
   workflow_dispatch:
     inputs:
       source_url:
-        description: 'Enlace directo al .zip o .tar.gz de yabasanshiro.com'
-        required: true
-        default: 'https://yabasanshiro.com'
+        description: 'Pega aqui el enlace de CloudFront (o dejalo vacio para usar el 1.20.55)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
 
 jobs:
-  build:
+  import-source:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download and Extract Source
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download, Unzip and Clean non-Android folders
         run: |
-          curl -L "${{ github.event.inputs.source_url }}" -o source_archive
-          mkdir src_dir
-          tar -xf source_archive -C src_dir --strip-components=1 || unzip -q source_archive -d src_dir
+          HOST="d1t36rsydvwkyk.cloudfront.net"
+          FILE="yabasanshiro-src-1.20.55.zip"
+          URL="${{ github.event.inputs.source_url }}"
+          if [ -z "$URL" ]; then
+            URL="https://${HOST}/${FILE}"
+          fi
+          
+          curl -fL "$URL" -o source.zip
+          mkdir temp_extract
+          unzip -q source.zip -d temp_extract
+          
+          ROOT_DIR=$(find temp_extract -mindepth 1 -maxdepth 1 -type d | head -n 1)
+          cp -rn "$ROOT_DIR"/. .
+          rm -rf temp_extract source.zip
+          
+          find . -type d \( -name "psp" -o -name "dreamcast" -o -name "qt" -o -name "gtk" -o -name "cocoa" -o -name "ios" -o -name "windows" -o -name "wii" -o -name "sdl" -o -name "carbon" -o -name "nx" -o -name "switch" -o -name "doc" -o -name "docs" -o -name "l10n" \) -exec rm -rf {} +
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          java-version: '17'
-          distribution: 'temurin'
-
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install NDK and CMake
+      - name: Commit and Push files to repository
         run: |
-          sdkmanager "ndk;25.2.9519653" "cmake;3.22.1"
-
-      - name: Find gradlew and Build Debug APK (ARMv7)
-        run: |
-          GRADLE_DIR=$(find src_dir -name "gradlew" -printf "%h\n" | head -n 1)
-          echo "Compilando en: $GRADLE_DIR"
-          cd "$GRADLE_DIR"
-          chmod +x gradlew
-          ./gradlew assembleDebug -Pandroid.injected.build.abi=armeabi-v7a
-
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: yabasanshiro-armv7-apk
-          path: "**/build/outputs/apk/**/*.apk"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          git add .
+          git commit -m "Importar codigo fuente limpio de Yaba Sanshiro 1.20.55" || echo "Sin cambios nuevos"
+          git push
