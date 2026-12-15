@@ -1,44 +1,25 @@
-name: Build YabaSanshiro Pro ARMv7 APK
-
-on:
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          java-version: '17'
-          distribution: 'temurin'
-
-      - name: Install NDK and CMake
-        run: |
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;25.2.9519653" "cmake;3.22.1"
-
-      - name: Fix CRLF, Force ARMv7 ABI and Build Pro APK
+      - name: Fix CRLF, Inspect build.gradle and Build Pro APK
         run: |
           GRADLE_DIR=$(find . -name "gradlew" -printf "%h\n" | head -n 1)
           echo "Compilando en: $GRADLE_DIR"
           cd "$GRADLE_DIR"
 
-          # 1. Eliminar saltos de línea de Windows (CRLF) para evitar el error bash\r (exit 127)
-          find . -type f \( -name "gradlew" -o -name "*.sh" -o -name "*.mk" \) -exec sed -i 's/\r$//' {} +
+          # 1. Eliminar saltos de línea CRLF en scripts y archivos .gradle
+          find . -type f \( -name "gradlew" -o -name "*.sh" -o -name "*.mk" -o -name "*.gradle" \) -exec sed -i 's/\r$//' {} +
           chmod +x gradlew
 
-          # 2. Reemplazar arm64-v8a por armeabi-v7a en app/build.gradle si está fijado
+          # 2. Mostrar las primeras 40 líneas de app/build.gradle en el log para verificar la línea 34
+          echo "=== PRIMERAS 40 LINEAS DE app/build.gradle ==="
+          nl -ba app/build.gradle | head -n 40
+          echo "=============================================="
+
+          # 3. Reemplazar arm64-v8a por armeabi-v7a en app/build.gradle
           if [ -f "app/build.gradle" ]; then
             sed -i "s/'arm64-v8a'/'armeabi-v7a'/g" app/build.gradle
             sed -i 's/"arm64-v8a"/"armeabi-v7a"/g' app/build.gradle
           fi
 
-          # 3. Generar google-services.json ficticio si falta (requerido por la variante Pro)
+          # 4. Generar google-services.json ficticio si falta
           if [ -d "app" ] && [ ! -f "app/google-services.json" ]; then
             cat << 'EOF' > app/google-services.json
           {
@@ -67,11 +48,5 @@ jobs:
           EOF
           fi
 
-          # 4. Compilar variante Pro Debug (genera APK listo para instalar sin requerir keystore)
+          # 5. Compilar variante Pro Debug
           ./gradlew assembleProDebug --stacktrace
-
-      - name: Upload Pro APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: yabasanshiro-pro-armv7-apk
-          path: "**/build/outputs/apk/**/*.apk"
