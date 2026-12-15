@@ -167,11 +167,11 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
             applicationVariants.all { variant ->
                 renameAPK(variant, defaultConfig, 'R')
-            }
+           /* }
             firebaseCrashlytics {
                 nativeSymbolUploadEnabled true
                 unstrippedNativeLibsDir  file("$projectDir/unstripped")
-            }
+           /* }
             ndk{
                 debugSymbolLevel 'FULL'
             }
@@ -192,11 +192,11 @@ android {
             resValue "string", "app_name", "Yaba Sanshiro 2 Pro"
             applicationVariants.all { variant ->
                 renameAPK(variant, defaultConfig, 'P')
-            }
+           /* }
             firebaseCrashlytics {
                 nativeSymbolUploadEnabled true
                 unstrippedNativeLibsDir  file("$projectDir/unstripped")
-            }
+           /* }
             ndk{
                 debugSymbolLevel 'FULL'
             }
