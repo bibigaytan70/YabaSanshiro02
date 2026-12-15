@@ -22,13 +22,53 @@ jobs:
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;25.2.9519653" "cmake;3.22.1"
 
-      - name: Find gradlew and Build Pro APK (ARMv7)
+      - name: Fix CRLF, Force ARMv7 ABI and Build Pro APK
         run: |
           GRADLE_DIR=$(find . -name "gradlew" -printf "%h\n" | head -n 1)
           echo "Compilando en: $GRADLE_DIR"
           cd "$GRADLE_DIR"
+
+          # 1. Eliminar saltos de línea de Windows (CRLF) para evitar el error bash\r (exit 127)
+          find . -type f \( -name "gradlew" -o -name "*.sh" -o -name "*.mk" \) -exec sed -i 's/\r$//' {} +
           chmod +x gradlew
-          ./gradlew assemblePro -Pandroid.injected.build.abi=armeabi-v7a
+
+          # 2. Reemplazar arm64-v8a por armeabi-v7a en app/build.gradle si está fijado
+          if [ -f "app/build.gradle" ]; then
+            sed -i "s/'arm64-v8a'/'armeabi-v7a'/g" app/build.gradle
+            sed -i 's/"arm64-v8a"/"armeabi-v7a"/g' app/build.gradle
+          fi
+
+          # 3. Generar google-services.json ficticio si falta (requerido por la variante Pro)
+          if [ -d "app" ] && [ ! -f "app/google-services.json" ]; then
+            cat << 'EOF' > app/google-services.json
+          {
+            "project_info": {
+              "project_number": "123456789000",
+              "project_id": "yabasanshiro-dummy",
+              "storage_bucket": "https://appspot.com"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:123456789000:android:0000000000000000",
+                  "android_client_info": {
+                    "package_name": "org.devmiyax.yabasanshioro2.pro"
+                  }
+                },
+                "api_key": [
+                  {
+                    "current_key": "AIzaSyDummyKeyForBuildOnly000000000000"
+                  }
+                ]
+              }
+            ],
+            "configuration_version": "1"
+          }
+          EOF
+          fi
+
+          # 4. Compilar variante Pro Debug (genera APK listo para instalar sin requerir keystore)
+          ./gradlew assembleProDebug --stacktrace
 
       - name: Upload Pro APK Artifact
         uses: actions/upload-artifact@v4
