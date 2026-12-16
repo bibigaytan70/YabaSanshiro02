@@ -13,11 +13,20 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Ensure Oboe audio library exists
+      - name: Prepare missing CMake directories and Oboe
         run: |
           GRADLE_DIR=$(find . -name "gradlew" -printf "%h\n" | head -n 1)
+          YABAUSE_ROOT=$(cd "$GRADLE_DIR/../.." && pwd)
+          echo "Raíz de yabause: $YABAUSE_ROOT"
+          echo "Directorio Android: $GRADLE_DIR"
+
+          # 1. Crear directorios doc y l10n si faltan (requeridos por yabause/CMakeLists.txt)
+          mkdir -p "$YABAUSE_ROOT/doc" "$YABAUSE_ROOT/l10n"
+          touch "$YABAUSE_ROOT/doc/CMakeLists.txt" "$YABAUSE_ROOT/l10n/CMakeLists.txt"
+
+          # 2. Clonar librería Oboe oficial de Google si no existe
           if [ ! -f "$GRADLE_DIR/oboe/CMakeLists.txt" ]; then
-            echo "Clonando Oboe en $GRADLE_DIR/oboe..."
+            echo "Clonando google/oboe en $GRADLE_DIR/oboe..."
             rm -rf "$GRADLE_DIR/oboe"
             git clone --depth 1 https://github.com "$GRADLE_DIR/oboe"
           fi
@@ -36,17 +45,19 @@ jobs:
       - name: Fix CRLF, Force ARMv7 ABI and Build Pro APK
         run: |
           GRADLE_DIR=$(find . -name "gradlew" -printf "%h\n" | head -n 1)
-          echo "Compilando en: $GRADLE_DIR"
           cd "$GRADLE_DIR"
 
           # 1. Eliminar saltos de línea CRLF en scripts y archivos .gradle
           find . -type f \( -name "gradlew" -o -name "*.sh" -o -name "*.mk" -o -name "*.gradle" \) -exec sed -i 's/\r$//' {} +
           chmod +x gradlew
 
-          # 2. Reemplazar arm64-v8a por armeabi-v7a en app/build.gradle
+          # 2. Forzar armeabi-v7a y fijar ndkVersion 25.2.9519653 en app/build.gradle
           if [ -f "app/build.gradle" ]; then
             sed -i "s/'arm64-v8a'/'armeabi-v7a'/g" app/build.gradle
             sed -i 's/"arm64-v8a"/"armeabi-v7a"/g' app/build.gradle
+            if ! grep -q "ndkVersion" app/build.gradle; then
+              sed -i 's/android {/android {\n    ndkVersion "25.2.9519653"/' app/build.gradle
+            fi
           fi
 
           # 3. Generar google-services.json ficticio si falta
