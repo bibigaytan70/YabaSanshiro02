@@ -249,13 +249,13 @@ android {
         abortOnError false
     }
 
-/*
+
     externalNativeBuild {
         cmake {
             path '../../../CMakeLists.txt'
         }
     }
-*/
+
 }
 
 //crashlytics {
@@ -509,4 +509,4 @@ task authPackageCoverageReport(type: JacocoReport) {
 
 // ADD THIS AT THE BOTTOM
 //apply plugin: 'com.google.gms.google-services'
-apply plugin: 'kotlin-android'
+//apply plugin: 'kotlin-android'
