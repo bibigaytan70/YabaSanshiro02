@@ -206,7 +206,7 @@ android {
                     excludes += project.ext.shippedJniLibsExcludes
                 }
             }
-        }
+    
         debug {
             debuggable true
             testCoverageEnabled true
@@ -255,8 +255,6 @@ android {
             path '../../../CMakeLists.txt'
         }
     }
-
-}
 
 //crashlytics {
 //    enableNdk true
