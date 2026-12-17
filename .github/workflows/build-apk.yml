@@ -17,8 +17,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          GRADLE_DIR=$(find . -name "gradlew" -printf "%h\n" | head -n 1)
-          YABAUSE_ROOT=$(cd "$GRADLE_DIR/../.." && pwd)
+          GRADLE_DIR="yabause/src/android"
+          YABAUSE_ROOT="yabause"
           echo "Raíz de yabause: $YABAUSE_ROOT"
           echo "Directorio Android: $GRADLE_DIR"
 
@@ -53,7 +53,7 @@ jobs:
 
       - name: Fix CRLF, Force ARMv7 ABI and Build Pro APK
         run: |
-          GRADLE_DIR=$(find . -name "gradlew" -printf "%h\n" | head -n 1)
+          GRADLE_DIR="yabause/src/android"
           cd "$GRADLE_DIR"
 
           # 1. Eliminar saltos de línea CRLF en scripts y archivos .gradle
@@ -103,10 +103,10 @@ jobs:
           fi
 
           # 4. Compilar variante Pro
-          ./gradlew assemblePro --stacktrace
+          ./gradlew :app:assemblePro --stacktrace
 
       - name: Upload Pro APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: yabasanshiro-pro-armv7-apk
-          path: "**/build/outputs/apk/**/*.apk"
+          path: "yabause/src/android/app/build/outputs/apk/**/*.apk"
