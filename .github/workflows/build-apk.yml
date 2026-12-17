@@ -14,21 +14,23 @@ jobs:
           submodules: recursive
 
       - name: Prepare missing CMake directories and Oboe
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           GRADLE_DIR=$(find . -name "gradlew" -printf "%h\n" | head -n 1)
           YABAUSE_ROOT=$(cd "$GRADLE_DIR/../.." && pwd)
           echo "Raíz de yabause: $YABAUSE_ROOT"
           echo "Directorio Android: $GRADLE_DIR"
 
-          # 1. Crear directorios doc y l10n si faltan (requeridos por yabause/CMakeLists.txt)
+          # 1. Crear directorios doc y l10n si faltan
           mkdir -p "$YABAUSE_ROOT/doc" "$YABAUSE_ROOT/l10n"
           touch "$YABAUSE_ROOT/doc/CMakeLists.txt" "$YABAUSE_ROOT/l10n/CMakeLists.txt"
 
-          # 2. Clonar librería Oboe oficial de Google si no existe
+          # 2. Clonar librería Oboe usando GitHub CLI (sin depender de URLs completas)
           if [ ! -f "$GRADLE_DIR/oboe/CMakeLists.txt" ]; then
-            echo "Clonando google/oboe en $GRADLE_DIR/oboe..."
+            echo "Descargando google/oboe en $GRADLE_DIR/oboe..."
             rm -rf "$GRADLE_DIR/oboe"
-            git clone --depth 1 https://github.com "$GRADLE_DIR/oboe"
+            gh repo clone google/oboe "$GRADLE_DIR/oboe" -- --depth 1
           fi
 
       - name: Set up JDK 17
