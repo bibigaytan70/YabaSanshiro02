@@ -13,7 +13,7 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Prepare missing CMake directories and Oboe
+      - name: Prepare missing CMake directories and dependencies
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -31,6 +31,13 @@ jobs:
             echo "Descargando google/oboe en $GRADLE_DIR/oboe..."
             rm -rf "$GRADLE_DIR/oboe"
             gh repo clone google/oboe "$GRADLE_DIR/oboe" -- --depth 1
+          fi
+
+          # 3. Clonar librería rcheevos (RetroAchievements) si falta
+          if [ ! -f "$YABAUSE_ROOT/src/retroachievements/rcheevos/src/rc_client.c" ]; then
+            echo "Descargando RetroAchievements/rcheevos en $YABAUSE_ROOT/src/retroachievements/rcheevos..."
+            rm -rf "$YABAUSE_ROOT/src/retroachievements/rcheevos"
+            gh repo clone RetroAchievements/rcheevos "$YABAUSE_ROOT/src/retroachievements/rcheevos" -- --depth 1
           fi
 
       - name: Set up JDK 17
