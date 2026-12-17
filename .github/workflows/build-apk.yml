@@ -19,26 +19,27 @@ jobs:
         run: |
           GRADLE_DIR="yabause/src/android"
           YABAUSE_ROOT="yabause"
-          echo "Raíz de yabause: $YABAUSE_ROOT"
-          echo "Directorio Android: $GRADLE_DIR"
 
           # 1. Crear directorios doc y l10n si faltan
           mkdir -p "$YABAUSE_ROOT/doc" "$YABAUSE_ROOT/l10n"
           touch "$YABAUSE_ROOT/doc/CMakeLists.txt" "$YABAUSE_ROOT/l10n/CMakeLists.txt"
 
-          # 2. Clonar librería Oboe usando GitHub CLI
+          # 2. Clonar librería Oboe oficial con GitHub CLI
           if [ ! -f "$GRADLE_DIR/oboe/CMakeLists.txt" ]; then
-            echo "Descargando google/oboe en $GRADLE_DIR/oboe..."
             rm -rf "$GRADLE_DIR/oboe"
             gh repo clone google/oboe "$GRADLE_DIR/oboe" -- --depth 1
           fi
 
-          # 3. Clonar librería rcheevos (RetroAchievements) si falta
+          # 3. Clonar librería rcheevos (RetroAchievements) con GitHub CLI
           if [ ! -f "$YABAUSE_ROOT/src/retroachievements/rcheevos/src/rc_client.c" ]; then
-            echo "Descargando RetroAchievements/rcheevos en $YABAUSE_ROOT/src/retroachievements/rcheevos..."
             rm -rf "$YABAUSE_ROOT/src/retroachievements/rcheevos"
+            mkdir -p "$YABAUSE_ROOT/src/retroachievements"
             gh repo clone RetroAchievements/rcheevos "$YABAUSE_ROOT/src/retroachievements/rcheevos" -- --depth 1
           fi
+
+          # Verificar que ambos archivos clave existan
+          ls -la "$GRADLE_DIR/oboe/CMakeLists.txt"
+          ls -la "$YABAUSE_ROOT/src/retroachievements/rcheevos/src/rc_client.c"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
