@@ -31,15 +31,22 @@ jobs:
           fi
 
           # 3. Clonar librería rcheevos (RetroAchievements) con GitHub CLI
-          if [ ! -f "$YABAUSE_ROOT/src/retroachievements/rcheevos/src/rc_client.c" ]; then
-            rm -rf "$YABAUSE_ROOT/src/retroachievements/rcheevos"
+          RCHEEVOS_DIR="$YABAUSE_ROOT/src/retroachievements/rcheevos"
+          if [ ! -d "$RCHEEVOS_DIR/.git" ]; then
+            rm -rf "$RCHEEVOS_DIR"
             mkdir -p "$YABAUSE_ROOT/src/retroachievements"
-            gh repo clone RetroAchievements/rcheevos "$YABAUSE_ROOT/src/retroachievements/rcheevos" -- --depth 1
+            gh repo clone RetroAchievements/rcheevos "$RCHEEVOS_DIR" -- --depth 1
+          fi
+
+          # 4. Ajustar rutas si rc_client.c está en una subcarpeta (ej. src/rcheevos/)
+          if [ ! -f "$RCHEEVOS_DIR/src/rc_client.c" ]; then
+            echo "Ajustando estructura de carpetas de rcheevos..."
+            find "$RCHEEVOS_DIR/src" -mindepth 2 -type f \( -name "*.c" -o -name "*.h" \) -exec cp -n {} "$RCHEEVOS_DIR/src/" \;
           fi
 
           # Verificar que ambos archivos clave existan
           ls -la "$GRADLE_DIR/oboe/CMakeLists.txt"
-          ls -la "$YABAUSE_ROOT/src/retroachievements/rcheevos/src/rc_client.c"
+          ls -la "$RCHEEVOS_DIR/src/rc_client.c"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
