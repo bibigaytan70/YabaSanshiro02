@@ -30,15 +30,39 @@ jobs:
             gh repo clone google/oboe "$GRADLE_DIR/oboe" -- --depth 1
           fi
 
-          # 3. Clonar rcheevos v11.4.0 (versión con estructura src/rapi/ compatible)
+          # 3. Clonar rcheevos (última versión) y sincronizar rutas con src/retroachievements/CMakeLists.txt
           RCHEEVOS_DIR="$YABAUSE_ROOT/src/retroachievements/rcheevos"
           rm -rf "$RCHEEVOS_DIR"
           mkdir -p "$YABAUSE_ROOT/src/retroachievements"
-          gh repo clone RetroAchievements/rcheevos "$RCHEEVOS_DIR" -- --depth 1 --branch v11.4.0
+          gh repo clone RetroAchievements/rcheevos "$RCHEEVOS_DIR" -- --depth 1
 
-          # Verificar que ambos archivos clave existan
+          # Copiar cualquier archivo .c/.h movido en v12+ a la ruta exacta que pide CMakeLists.txt
+          python3 -c '
+          import os, re, shutil
+          cmake_path = "yabause/src/retroachievements/CMakeLists.txt"
+          rcheevos_dir = "yabause/src/retroachievements/rcheevos"
+          if os.path.exists(cmake_path):
+              with open(cmake_path) as f:
+                  content = f.read()
+              # Buscar todas las referencias a archivos dentro de rcheevos/
+              refs = re.findall(r"rcheevos/([^\s\"\)]+\.(?:c|h))", content)
+              # Indexar todos los archivos reales del repo rcheevos por nombre base
+              file_map = {}
+              for root, _, files in os.walk(rcheevos_dir):
+                  for fn in files:
+                      file_map[fn] = os.path.join(root, fn)
+              for rel in set(refs):
+                  expected = os.path.join(rcheevos_dir, rel)
+                  if not os.path.exists(expected):
+                      base = os.path.basename(rel)
+                      if base in file_map:
+                          os.makedirs(os.path.dirname(expected), exist_ok=True)
+                          shutil.copy2(file_map[base], expected)
+                          print(f"Sincronizado: {rel}")
+          '
+
           ls -la "$GRADLE_DIR/oboe/CMakeLists.txt"
-          ls -la "$RCHEEVOS_DIR/src/rapi/rc_api_common.c"
+          ls -la "$RCHEEVOS_DIR/src/rc_client_external.c"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
