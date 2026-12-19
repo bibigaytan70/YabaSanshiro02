@@ -30,19 +30,33 @@ jobs:
             gh repo clone google/oboe "$GRADLE_DIR/oboe" -- --depth 1
           fi
 
-          # 3. Clonar rcheevos y poblar src/, src/rapi/, src/rhash/ y src/rcheevos/
+          # 3. Clonar rcheevos y poblar todas sus subcarpetas esperadas
           RCHEEVOS_DIR="$YABAUSE_ROOT/src/retroachievements/rcheevos"
           rm -rf "$RCHEEVOS_DIR"
           mkdir -p "$YABAUSE_ROOT/src/retroachievements"
           gh repo clone RetroAchievements/rcheevos "$RCHEEVOS_DIR" -- --depth 1
 
-          mkdir -p "$RCHEEVOS_DIR/src/rapi" "$RCHEEVOS_DIR/src/rhash" "$RCHEEVOS_DIR/src/rcheevos"
-          find "$RCHEEVOS_DIR" -maxdepth 4 -type f \( -name "*.c" -o -name "*.h" \) | while read -r file; do
-            cp -n "$file" "$RCHEEVOS_DIR/src/" 2>/dev/null || true
-            cp -n "$file" "$RCHEEVOS_DIR/src/rapi/" 2>/dev/null || true
-            cp -n "$file" "$RCHEEVOS_DIR/src/rhash/" 2>/dev/null || true
-            cp -n "$file" "$RCHEEVOS_DIR/src/rcheevos/" 2>/dev/null || true
-          done
+          python3 - << 'EOF'
+          import os, shutil
+          base = "yabause/src/retroachievements/rcheevos"
+          targets = [
+              os.path.join(base, "src"),
+              os.path.join(base, "src", "rapi"),
+              os.path.join(base, "src", "rhash"),
+              os.path.join(base, "src", "rcheevos"),
+          ]
+          for t in targets:
+              os.makedirs(t, exist_ok=True)
+          for root, _, files in os.walk(base):
+              for fn in files:
+                  if fn.endswith((".c", ".h")):
+                      src_file = os.path.join(root, fn)
+                      for t in targets:
+                          dst_file = os.path.join(t, fn)
+                          if not os.path.exists(dst_file):
+                              shutil.copy2(src_file, dst_file)
+          print("rcheevos sincronizado correctamente.")
+          EOF
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
