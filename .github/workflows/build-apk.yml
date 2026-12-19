@@ -30,21 +30,19 @@ jobs:
             gh repo clone google/oboe "$GRADLE_DIR/oboe" -- --depth 1
           fi
 
-          # 3. Clonar rcheevos y poblar src/, src/rapi/ y src/rhash/ con todos los .c y .h
+          # 3. Clonar rcheevos y poblar src/, src/rapi/, src/rhash/ y src/rcheevos/
           RCHEEVOS_DIR="$YABAUSE_ROOT/src/retroachievements/rcheevos"
           rm -rf "$RCHEEVOS_DIR"
           mkdir -p "$YABAUSE_ROOT/src/retroachievements"
           gh repo clone RetroAchievements/rcheevos "$RCHEEVOS_DIR" -- --depth 1
 
-          mkdir -p "$RCHEEVOS_DIR/src/rapi" "$RCHEEVOS_DIR/src/rhash"
+          mkdir -p "$RCHEEVOS_DIR/src/rapi" "$RCHEEVOS_DIR/src/rhash" "$RCHEEVOS_DIR/src/rcheevos"
           find "$RCHEEVOS_DIR" -maxdepth 4 -type f \( -name "*.c" -o -name "*.h" \) | while read -r file; do
             cp -n "$file" "$RCHEEVOS_DIR/src/" 2>/dev/null || true
             cp -n "$file" "$RCHEEVOS_DIR/src/rapi/" 2>/dev/null || true
             cp -n "$file" "$RCHEEVOS_DIR/src/rhash/" 2>/dev/null || true
+            cp -n "$file" "$RCHEEVOS_DIR/src/rcheevos/" 2>/dev/null || true
           done
-
-          ls -la "$GRADLE_DIR/oboe/CMakeLists.txt"
-          ls -la "$RCHEEVOS_DIR/src/rc_client_external.c"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -70,7 +68,7 @@ jobs:
           NDK_CLANG="$ANDROID_HOME/ndk/25.2.9519653/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
           if [ -f "app/build.gradle" ]; then
             sed -i "s/'arm64-v8a'/'armeabi-v7a'/g" app/build.gradle
-            sed -i 's/"arm64-v8a"/"armeabi-v7a"/g' app/build.gradle
+            sed -i "s/"arm64-v8a"/"armeabi-v7a"/g' app/build.gradle
             if ! grep -q "ndkVersion" app/build.gradle; then
               sed -i 's/android {/android {\n    ndkVersion "25.2.9519653"/' app/build.gradle
             fi
