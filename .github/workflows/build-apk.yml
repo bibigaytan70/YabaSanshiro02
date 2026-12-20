@@ -33,7 +33,8 @@ jobs:
           mkdir -p "$YABAUSE_ROOT/src/retroachievements"
           gh repo clone RetroAchievements/rcheevos "$RCHEEVOS_DIR" -- --depth 1
 
-          python3 -c 'import os, re, shutil; base="yabause/src/retroachievements/rcheevos"; cmake_file="yabause/src/retroachievements/CMakeLists.txt"; targets=[os.path.join(base,"src"),os.path.join(base,"src","rapi"),os.path.join(base,"src","rhash"),os.path.join(base,"src","rcheevos")]; [os.makedirs(t,exist_ok=True) for t in targets]; [shutil.copy2(os.path.join(r,fn),os.path.join(t,fn)) for r,_,fs in os.walk(base) for fn in fs if fn.endswith((".c",".h")) for t in targets if not os.path.exists(os.path.join(t,fn))]; txt=open(cmake_file).read() if os.path.exists(cmake_file) else ""; paths=[re.sub(r"^\$\{[^\}]+\}/?","",m).lstrip("/") for m in re.findall(r"([A-Za-z0-9_\$\{\}/\.\-]+\.c)",txt)]; [os.makedirs(os.path.dirname(os.path.join(base,p)),exist_ok=True) or open(os.path.join(base,p),"w").write("/* stub */\n") for p in paths if not p.startswith("..") and not os.path.exists(os.path.join(base,p))]'
+          # Actualizar src/retroachievements/CMakeLists.txt para usar los fuentes reales de rcheevos
+          python3 -c 'p="yabause/src/retroachievements/CMakeLists.txt"; txt=open(p).read(); idx=txt.find("add_library"); head=txt[:idx] if idx!=-1 else ""; new_body="file(GLOB_RECURSE RCHEEVOS_SRCS \"${CMAKE_CURRENT_SOURCE_DIR}/rcheevos/src/*.c\")\nadd_library(rcheevos STATIC ${RCHEEVOS_SRCS})\ntarget_include_directories(rcheevos PUBLIC \"${CMAKE_CURRENT_SOURCE_DIR}/rcheevos/include\" \"${CMAKE_CURRENT_SOURCE_DIR}/rcheevos/src\")\n"; open(p,"w").write(head+new_body)'
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -77,3 +78,4 @@ jobs:
         with:
           name: yabasanshiro-pro-armv7-apk
           path: "yabause/src/android/app/build/outputs/apk/**/*.apk"
+
