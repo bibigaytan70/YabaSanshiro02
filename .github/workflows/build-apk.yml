@@ -30,15 +30,17 @@ jobs:
             gh repo clone google/oboe "$GRADLE_DIR/oboe" -- --depth 1
           fi
 
-          # 3. Clonar rcheevos y poblar todas sus subcarpetas esperadas
+          # 3. Clonar rcheevos y sincronizar archivos y stubs faltantes
           RCHEEVOS_DIR="$YABAUSE_ROOT/src/retroachievements/rcheevos"
           rm -rf "$RCHEEVOS_DIR"
           mkdir -p "$YABAUSE_ROOT/src/retroachievements"
           gh repo clone RetroAchievements/rcheevos "$RCHEEVOS_DIR" -- --depth 1
 
           python3 - << 'EOF'
-          import os, shutil
+          import os, re, shutil
+
           base = "yabause/src/retroachievements/rcheevos"
+          cmake_file = "yabause/src/retroachievements/CMakeLists.txt"
           targets = [
               os.path.join(base, "src"),
               os.path.join(base, "src", "rapi"),
@@ -47,6 +49,8 @@ jobs:
           ]
           for t in targets:
               os.makedirs(t, exist_ok=True)
+
+          # Copiar todos los .c y .h existentes a las carpetas esperadas
           for root, _, files in os.walk(base):
               for fn in files:
                   if fn.endswith((".c", ".h")):
@@ -55,7 +59,25 @@ jobs:
                           dst_file = os.path.join(t, fn)
                           if not os.path.exists(dst_file):
                               shutil.copy2(src_file, dst_file)
-          print("rcheevos sincronizado correctamente.")
+
+          # Si CMakeLists.txt pide algún .c que ya no existe en rcheevos moderno (ej. alloc.c), crear stub vacío
+          if os.path.exists(cmake_file):
+              with open(cmake_file) as f:
+                  txt = f.read()
+              for rel in re.findall(r"rcheevos/([^\s\"\)]+\.c)", txt):
+                  full_path = os.path.join(base, rel)
+                  if not os.path.exists(full_path):
+                      os.makedirs(os.path.dirname(full_path), exist_ok=True)
+                      with open(full_path, "w") as out:
+                          out.write("/* stub generado automaticamente */\n")
+                      print(f"Creado stub: {full_path}")
+
+          # Asegurar alloc.c explícitamente
+          alloc_path = os.path.join(base, "src", "rcheevos", "alloc.c")
+          if not os.path.exists(alloc_path):
+              with open(alloc_path, "w") as out:
+                  out.write("/* stub alloc.c */\n")
+              print(f"Creado stub: {alloc_path}")
           EOF
 
       - name: Set up JDK 17
