@@ -20,65 +20,20 @@ jobs:
           GRADLE_DIR="yabause/src/android"
           YABAUSE_ROOT="yabause"
 
-          # 1. Crear directorios doc y l10n si faltan
           mkdir -p "$YABAUSE_ROOT/doc" "$YABAUSE_ROOT/l10n"
           touch "$YABAUSE_ROOT/doc/CMakeLists.txt" "$YABAUSE_ROOT/l10n/CMakeLists.txt"
 
-          # 2. Clonar librería Oboe oficial con GitHub CLI
           if [ ! -f "$GRADLE_DIR/oboe/CMakeLists.txt" ]; then
             rm -rf "$GRADLE_DIR/oboe"
             gh repo clone google/oboe "$GRADLE_DIR/oboe" -- --depth 1
           fi
 
-          # 3. Clonar rcheevos y sincronizar archivos y stubs faltantes
           RCHEEVOS_DIR="$YABAUSE_ROOT/src/retroachievements/rcheevos"
           rm -rf "$RCHEEVOS_DIR"
           mkdir -p "$YABAUSE_ROOT/src/retroachievements"
           gh repo clone RetroAchievements/rcheevos "$RCHEEVOS_DIR" -- --depth 1
 
-          python3 - << 'EOF'
-          import os, re, shutil
-
-          base = "yabause/src/retroachievements/rcheevos"
-          cmake_file = "yabause/src/retroachievements/CMakeLists.txt"
-          targets = [
-              os.path.join(base, "src"),
-              os.path.join(base, "src", "rapi"),
-              os.path.join(base, "src", "rhash"),
-              os.path.join(base, "src", "rcheevos"),
-          ]
-          for t in targets:
-              os.makedirs(t, exist_ok=True)
-
-          # Copiar todos los .c y .h existentes a las carpetas esperadas
-          for root, _, files in os.walk(base):
-              for fn in files:
-                  if fn.endswith((".c", ".h")):
-                      src_file = os.path.join(root, fn)
-                      for t in targets:
-                          dst_file = os.path.join(t, fn)
-                          if not os.path.exists(dst_file):
-                              shutil.copy2(src_file, dst_file)
-
-          # Si CMakeLists.txt pide algún .c que ya no existe en rcheevos moderno (ej. alloc.c), crear stub vacío
-          if os.path.exists(cmake_file):
-              with open(cmake_file) as f:
-                  txt = f.read()
-              for rel in re.findall(r"rcheevos/([^\s\"\)]+\.c)", txt):
-                  full_path = os.path.join(base, rel)
-                  if not os.path.exists(full_path):
-                      os.makedirs(os.path.dirname(full_path), exist_ok=True)
-                      with open(full_path, "w") as out:
-                          out.write("/* stub generado automaticamente */\n")
-                      print(f"Creado stub: {full_path}")
-
-          # Asegurar alloc.c explícitamente
-          alloc_path = os.path.join(base, "src", "rcheevos", "alloc.c")
-          if not os.path.exists(alloc_path):
-              with open(alloc_path, "w") as out:
-                  out.write("/* stub alloc.c */\n")
-              print(f"Creado stub: {alloc_path}")
-          EOF
+          python3 -c 'import os, re, shutil; base="yabause/src/retroachievements/rcheevos"; cmake_file="yabause/src/retroachievements/CMakeLists.txt"; targets=[os.path.join(base,"src"),os.path.join(base,"src","rapi"),os.path.join(base,"src","rhash"),os.path.join(base,"src","rcheevos")]; [os.makedirs(t,exist_ok=True) for t in targets]; [shutil.copy2(os.path.join(r,fn),os.path.join(t,fn)) for r,_,fs in os.walk(base) for fn in fs if fn.endswith((".c",".h")) for t in targets if not os.path.exists(os.path.join(t,fn))]; txt=open(cmake_file).read() if os.path.exists(cmake_file) else ""; [os.makedirs(os.path.dirname(os.path.join(base,rel)),exist_ok=True) or open(os.path.join(base,rel),"w").write("/* stub */\n") for rel in re.findall(r"rcheevos/([^\s\"\)]+\.c)",txt) if not os.path.exists(os.path.join(base,rel))]; alloc=os.path.join(base,"src","rcheevos","alloc.c"); (not os.path.exists(alloc)) and open(alloc,"w").write("/* stub */\n")'
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -96,11 +51,9 @@ jobs:
           GRADLE_DIR="yabause/src/android"
           cd "$GRADLE_DIR"
 
-          # 1. Eliminar saltos de línea CRLF en scripts y archivos .gradle
           find . -type f \( -name "gradlew" -o -name "*.sh" -o -name "*.mk" -o -name "*.gradle" \) -exec sed -i 's/\r$//' {} +
           chmod +x gradlew
 
-          # 2. Configurar ARMv7, NDK 25.2 y ASM-ATT con Clang
           NDK_CLANG="$ANDROID_HOME/ndk/25.2.9519653/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
           if [ -f "app/build.gradle" ]; then
             sed -i "s/'arm64-v8a'/'armeabi-v7a'/g" app/build.gradle
@@ -113,36 +66,10 @@ jobs:
             fi
           fi
 
-          # 3. Generar google-services.json ficticio si falta
           if [ -d "app" ] && [ ! -f "app/google-services.json" ]; then
-            cat << 'EOF' > app/google-services.json
-          {
-            "project_info": {
-              "project_number": "123456789000",
-              "project_id": "yabasanshiro-dummy",
-              "storage_bucket": "https://appspot.com"
-            },
-            "client": [
-              {
-                "client_info": {
-                  "mobilesdk_app_id": "1:123456789000:android:0000000000000000",
-                  "android_client_info": {
-                    "package_name": "org.devmiyax.yabasanshioro2.pro"
-                  }
-                },
-                "api_key": [
-                  {
-                    "current_key": "AIzaSyDummyKeyForBuildOnly000000000000"
-                  }
-                ]
-              }
-            ],
-            "configuration_version": "1"
-          }
-          EOF
+            printf '{"project_info":{"project_number":"123456789000","project_id":"yabasanshiro-dummy","storage_bucket":"https://appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:123456789000:android:0000000000000000","android_client_info":{"package_name":"org.devmiyax.yabasanshioro2.pro"}},"api_key":[{"current_key":"AIzaSyDummyKeyForBuildOnly000000000000"}]}],"configuration_version":"1"}\n' > app/google-services.json
           fi
 
-          # 4. Compilar variante Pro
           ./gradlew :app:assemblePro --stacktrace
 
       - name: Upload Pro APK Artifact
