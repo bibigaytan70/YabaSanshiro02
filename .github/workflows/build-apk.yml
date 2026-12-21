@@ -71,11 +71,15 @@ jobs:
             printf '{"project_info":{"project_number":"123456789000","project_id":"yabasanshiro-dummy","storage_bucket":"https://appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:123456789000:android:0000000000000000","android_client_info":{"package_name":"org.devmiyax.yabasanshioro2.pro"}},"api_key":[{"current_key":"AIzaSyDummyKeyForBuildOnly000000000000"}]}],"configuration_version":"1"}\n' > app/google-services.json
           fi
 
-          ./gradlew :app:assemblePro --stacktrace
+          set -o pipefail
+          ./gradlew :app:assemblePro --stacktrace 2>&1 | tee build.log || {
+            echo "=== ERROR DE COMPILACION ==="
+            grep -C 4 -E "fatal error:|error:|FAILED:" build.log | tail -n 35
+            exit 1
+          }
 
       - name: Upload Pro APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: yabasanshiro-pro-armv7-apk
           path: "yabause/src/android/app/build/outputs/apk/**/*.apk"
-
