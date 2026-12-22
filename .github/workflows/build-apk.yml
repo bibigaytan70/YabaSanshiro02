@@ -36,12 +36,12 @@ jobs:
           # 1. Usar los fuentes reales de rcheevos excluyendo la carpeta libretro
           python3 -c 'import re; p="yabause/src/retroachievements/CMakeLists.txt"; txt=open(p).read(); rep="file(GLOB_RECURSE RCHEEVOS_SRCS \"${CMAKE_CURRENT_SOURCE_DIR}/rcheevos/src/*.c\")\nlist(FILTER RCHEEVOS_SRCS EXCLUDE REGEX \"libretro\")\nadd_library(rcheevos STATIC ${RCHEEVOS_SRCS})"; txt2=re.sub(r"add_library\s*\(\s*rcheevos\b.*?\)", rep, txt, count=1, flags=re.S); open(p,"w").write(txt2)'
 
-          # 2. Actualizar nombres de API de rcheevos (CORE -> PROMOTED, UNOFFICIAL -> UNPROMOTED)
+          # 2. Actualizar nombres de API de rcheevos
           sed -i 's/RC_CLIENT_ACHIEVEMENT_CATEGORY_CORE_AND_UNOFFICIAL/RC_CLIENT_ACHIEVEMENT_CATEGORY_PROMOTED_AND_UNPROMOTED/g' "$YABAUSE_ROOT/src/retroachievements/"*.cpp
           sed -i 's/RC_CLIENT_ACHIEVEMENT_CATEGORY_CORE/RC_CLIENT_ACHIEVEMENT_CATEGORY_PROMOTED/g' "$YABAUSE_ROOT/src/retroachievements/"*.cpp
           sed -i 's/RC_CLIENT_ACHIEVEMENT_CATEGORY_UNOFFICIAL/RC_CLIENT_ACHIEVEMENT_CATEGORY_UNPROMOTED/g' "$YABAUSE_ROOT/src/retroachievements/"*.cpp
           sed -i 's/\.num_core_achievements/.num_promoted_achievements/g' "$YABAUSE_ROOT/src/retroachievements/"*.cpp
-          sed -i 's/\.points_core/.points_promoted/g' "$YABAUSE_ROOT/src/retroachievements/"*.cpp
+          sed -i 's/summary\.points_core/0/g' "$YABAUSE_ROOT/src/retroachievements/"*.cpp
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -90,3 +90,4 @@ jobs:
         with:
           name: yabasanshiro-pro-armv7-apk
           path: "yabause/src/android/app/build/outputs/apk/**/*.apk"
+
