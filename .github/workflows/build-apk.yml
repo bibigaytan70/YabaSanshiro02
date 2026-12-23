@@ -43,6 +43,11 @@ jobs:
           sed -i 's/\.num_core_achievements/.num_promoted_achievements/g' "$YABAUSE_ROOT/src/retroachievements/"*.cpp
           sed -i 's/summary\.points_core/0/g' "$YABAUSE_ROOT/src/retroachievements/"*.cpp
 
+          # 3. Excluir el antiguo sh2_dynarec de Ari64 (se usa sh2_dynarec_devmiyax)
+          if [ -f "$YABAUSE_ROOT/src/CMakeLists.txt" ]; then
+            sed -i 's|sh2_dynarec/sh2_dynarec.c||g' "$YABAUSE_ROOT/src/CMakeLists.txt"
+          fi
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -70,7 +75,7 @@ jobs:
               sed -i 's/android {/android {\n    ndkVersion "25.2.9519653"/' app/build.gradle
             fi
             if ! grep -q "CMAKE_ASM-ATT_COMPILER" app/build.gradle; then
-              sed -i "s|-DYAB_WANT_ARM7=TRUE|-DYAB_WANT_ARM7=TRUE\", \"-DYAB_WANT_SH2_DYNAREC=FALSE\", \"-DCMAKE_ASM-ATT_COMPILER=$NDK_CLANG\", \"-DCMAKE_ASM-ATT_FLAGS=-c --target=armv7-none-linux-androideabi21|g" app/build.gradle
+              sed -i "s|-DYAB_WANT_ARM7=TRUE|-DYAB_WANT_ARM7=TRUE\", \"-DSH2_DYNAREC=OFF\", \"-DCMAKE_ASM-ATT_COMPILER=$NDK_CLANG\", \"-DCMAKE_ASM-ATT_FLAGS=-c --target=armv7-none-linux-androideabi21|g" app/build.gradle
             fi
           fi
 
