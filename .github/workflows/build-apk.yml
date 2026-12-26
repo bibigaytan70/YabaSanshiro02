@@ -49,9 +49,12 @@ jobs:
             fi
           done
 
-          # 3. Excluir el antiguo sh2_dynarec de Ari64 (se usa sh2_dynarec_devmiyax)
+          # 3. Excluir el antiguo sh2_dynarec de Ari64 y proveer símbolo ww_check
           if [ -f "$YABAUSE_ROOT/src/CMakeLists.txt" ]; then
             sed -i 's|sh2_dynarec/sh2_dynarec.c||g' "$YABAUSE_ROOT/src/CMakeLists.txt"
+          fi
+          if [ -f "$YABAUSE_ROOT/src/memory.c" ]; then
+            printf '\nvoid ww_check(unsigned int addr) {}\n' >> "$YABAUSE_ROOT/src/memory.c"
           fi
 
       - name: Set up JDK 17
@@ -101,4 +104,3 @@ jobs:
         with:
           name: yabasanshiro-pro-armv7-apk
           path: "yabause/src/android/app/build/outputs/apk/**/*.apk"
-
