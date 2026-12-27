@@ -81,6 +81,7 @@ jobs:
           if [ -f "app/build.gradle" ]; then
             sed -i "s/'arm64-v8a'/'armeabi-v7a'/g" app/build.gradle
             sed -i 's/"arm64-v8a"/"armeabi-v7a"/g' app/build.gradle
+            sed -i "s/minSdk 21/minSdk 23/g" app/build.gradle
             if ! grep -q "ndkVersion" app/build.gradle; then
               sed -i 's/android {/android {\n    ndkVersion "25.2.9519653"/' app/build.gradle
             fi
@@ -105,4 +106,3 @@ jobs:
         with:
           name: yabasanshiro-pro-armv7-apk
           path: "yabause/src/android/app/build/outputs/apk/**/*.apk"
-
