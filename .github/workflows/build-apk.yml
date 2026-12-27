@@ -49,11 +49,12 @@ jobs:
             fi
           done
 
-          # 3. Excluir el antiguo sh2_dynarec de Ari64 y declarar ww_check arriba de memory.c
+          # 3. Excluir el antiguo sh2_dynarec de Ari64, limpiar BOM UTF-8 y declarar ww_check arriba de memory.c
           if [ -f "$YABAUSE_ROOT/src/CMakeLists.txt" ]; then
             sed -i 's|sh2_dynarec/sh2_dynarec.c||g' "$YABAUSE_ROOT/src/CMakeLists.txt"
           fi
           if [ -f "$YABAUSE_ROOT/src/memory.c" ]; then
+            sed -i '1s/^\xEF\xBB\xBF//' "$YABAUSE_ROOT/src/memory.c"
             sed -i '1i void ww_check(unsigned int addr, unsigned int val, int size) {}' "$YABAUSE_ROOT/src/memory.c"
           fi
 
@@ -104,3 +105,4 @@ jobs:
         with:
           name: yabasanshiro-pro-armv7-apk
           path: "yabause/src/android/app/build/outputs/apk/**/*.apk"
+
