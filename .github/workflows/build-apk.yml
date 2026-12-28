@@ -90,7 +90,7 @@ jobs:
               sed -i "s|-DYAB_WANT_ARM7=TRUE|-DYAB_WANT_ARM7=TRUE\", \"-DSH2_DYNAREC=OFF\", \"-DCMAKE_ASM-ATT_COMPILER=$NDK_CLANG\", \"-DCMAKE_ASM-ATT_FLAGS=-c --target=armv7-none-linux-androideabi21|g" app/build.gradle
             fi
             if ! grep -q "MAX_FREE_GAMES" app/build.gradle; then
-              sed -i 's/defaultConfig {/defaultConfig {\n        buildConfigField "int", "MAX_FREE_GAMES", "999"\n        buildConfigField "String", "GOOGLE_DEVICE_CLIENT_ID", "\\"dummy-client-id\\""/' app/build.gradle
+              sed -i 's/defaultConfig {/defaultConfig {\n        buildConfigField "int", "MAX_FREE_GAMES", "999"\n        buildConfigField "String", "GOOGLE_DEVICE_CLIENT_ID", "\\"dummy-client-id\\""\n        buildConfigField "String", "GOOGLE_DEVICE_CLIENT_SECRET", "\\"dummy-client-secret\\""/' app/build.gradle
             fi
           fi
 
