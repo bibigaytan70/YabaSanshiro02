@@ -37,8 +37,10 @@ jobs:
           python3 -c 'import re; p="yabause/src/retroachievements/CMakeLists.txt"; txt=open(p).read(); rep="file(GLOB_RECURSE RCHEEVOS_SRCS \"${CMAKE_CURRENT_SOURCE_DIR}/rcheevos/src/*.c\")\nlist(FILTER RCHEEVOS_SRCS EXCLUDE REGEX \"libretro\")\nadd_library(rcheevos STATIC ${RCHEEVOS_SRCS})"; txt2=re.sub(r"add_library\s*\(\s*rcheevos\b.*?\)", rep, txt, count=1, flags=re.S); open(p,"w").write(txt2)'
 
           # 2. Actualizar nombres de API de rcheevos en todo el proyecto (retroachievements + jni)
-          for f in "$YABAUSE_ROOT/src/retroachievements/"*.cpp "$GRADLE_DIR/jni/"*.cpp; do
+          for f in "$YABAUSE_ROOT/src/retroachievements/"*.cpp "$YABAUSE_ROOT/src/retroachievements/"*.h "$GRADLE_DIR/jni/"*.cpp; do
             if [ -f "$f" ]; then
+              sed -i 's/rc_consoles\.h/rc_systems.h/g' "$f"
+              sed -i 's/RC_CONSOLE_SATURN/RC_SYSTEM_SATURN/g' "$f"
               sed -i 's/RC_CLIENT_ACHIEVEMENT_CATEGORY_CORE_AND_UNOFFICIAL/RC_CLIENT_ACHIEVEMENT_CATEGORY_PROMOTED_AND_UNPROMOTED/g' "$f"
               sed -i 's/RC_CLIENT_ACHIEVEMENT_CATEGORY_CORE/RC_CLIENT_ACHIEVEMENT_CATEGORY_PROMOTED/g' "$f"
               sed -i 's/RC_CLIENT_ACHIEVEMENT_CATEGORY_UNOFFICIAL/RC_CLIENT_ACHIEVEMENT_CATEGORY_UNPROMOTED/g' "$f"
