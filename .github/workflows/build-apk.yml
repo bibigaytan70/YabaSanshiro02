@@ -36,8 +36,8 @@ jobs:
           # 1. Usar los fuentes reales de rcheevos excluyendo la carpeta libretro
           python3 -c 'import re; p="yabause/src/retroachievements/CMakeLists.txt"; txt=open(p).read(); rep="file(GLOB_RECURSE RCHEEVOS_SRCS \"${CMAKE_CURRENT_SOURCE_DIR}/rcheevos/src/*.c\")\nlist(FILTER RCHEEVOS_SRCS EXCLUDE REGEX \"libretro\")\nadd_library(rcheevos STATIC ${RCHEEVOS_SRCS})"; txt2=re.sub(r"add_library\s*\(\s*rcheevos\b.*?\)", rep, txt, count=1, flags=re.S); open(p,"w").write(txt2)'
 
-          # 2. Actualizar nombres de API de rcheevos en todo el proyecto (retroachievements + jni)
-          for f in "$YABAUSE_ROOT/src/retroachievements/"*.cpp "$GRADLE_DIR/jni/"*.cpp; do
+          # 2. Actualizar nombres de API de rcheevos en todo el proyecto
+          for f in "$YABAUSE_ROOT/src/retroachievements/"*.cpp "$YABAUSE_ROOT/src/retroachievements/"*.h "$GRADLE_DIR/jni/"*.cpp; do
             if [ -f "$f" ]; then
               sed -i 's/rc_consoles\.h/rc_systems.h/g' "$f"
               sed -i 's/RC_CONSOLE_SATURN/RC_SYSTEM_SATURN/g' "$f"
@@ -51,9 +51,11 @@ jobs:
             fi
           done
 
-          # 3. Excluir el antiguo sh2_dynarec de Ari64, limpiar BOM UTF-8 y declarar ww_check arriba de memory.c
+          # 3. Excluir el antiguo sh2_dynarec de Ari64, limpiar BOM UTF-8, declarar ww_check y compatibilizar CPU ARMv7
           if [ -f "$YABAUSE_ROOT/src/CMakeLists.txt" ]; then
             sed -i 's|sh2_dynarec/sh2_dynarec.c||g' "$YABAUSE_ROOT/src/CMakeLists.txt"
+            sed -i 's/-mcpu=cortex-a15//g' "$YABAUSE_ROOT/src/CMakeLists.txt"
+            sed -i 's/-march=armv7ve/-march=armv7-a/g' "$YABAUSE_ROOT/src/CMakeLists.txt"
           fi
           if [ -f "$YABAUSE_ROOT/src/memory.c" ]; then
             sed -i '1s/^\xEF\xBB\xBF//' "$YABAUSE_ROOT/src/memory.c"
@@ -70,8 +72,7 @@ jobs:
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;25.2.9519653" "cmake;3.22.1"
-
-      - name: Fix CRLF, Inject Crash TXT Logger, Force ARMv7 and Build Pro APK
+      - name: Fix CRLF, Inject Screen+TXT Crash Reporter, Force ARMv7 and Build Pro APK
         run: |
           GRADLE_DIR="yabause/src/android"
           cd "$GRADLE_DIR"
@@ -85,6 +86,8 @@ jobs:
             sed -i 's/"arm64-v8a"/"armeabi-v7a"/g' app/build.gradle
             sed -i "s/minSdk 21/minSdk 23/g" app/build.gradle
             sed -i "s/compileSdk 35/compileSdk 36/g" app/build.gradle
+            sed -i 's/-mcpu=cortex-a15//g' app/build.gradle
+            sed -i 's/-march=armv7ve/-march=armv7-a/g' app/build.gradle
             if ! grep -q "ndkVersion" app/build.gradle; then
               sed -i 's/android {/android {\n    ndkVersion "25.2.9519653"/' app/build.gradle
             fi
@@ -96,37 +99,37 @@ jobs:
             fi
           fi
 
-          # Inyectar ContentProvider que registra cualquier crash en /sdcard/Download/yaba_crash_error.txt
+          # Inyectar CrashLoggerProvider y CrashActivity (sin EOF indentados)
           mkdir -p app/src/main/java/org/uoyabause/android
-          python3 - << 'PYEOF'
-          code = '''package org.uoyabause.android
+          python3 -c '
+          p_code = """package org.uoyabause.android
 
-          import android.content.ContentProvider
-          import android.content.ContentValues
+          import android.content.*
           import android.database.Cursor
           import android.net.Uri
-          import android.os.Environment
-          import java.io.File
-          import java.io.PrintWriter
-          import java.io.StringWriter
+          import java.io.*
           import java.util.Date
 
           class CrashLoggerProvider : ContentProvider() {
               override fun onCreate(): Boolean {
-                  val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
-                  Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+                  val appCtx = context?.applicationContext ?: return true
+                  val def = Thread.getDefaultUncaughtExceptionHandler()
+                  Thread.setDefaultUncaughtExceptionHandler { t, e ->
                       try {
                           val sw = StringWriter()
-                          throwable.printStackTrace(PrintWriter(sw))
-                          val report = "=== YABA CRASH (${Date()}) ===\\nThread: ${thread.name}\\n$sw\\n"
-                          val dlDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-                          dlDir.mkdirs()
-                          File(dlDir, "yaba_crash_error.txt").writeText(report)
-                          context?.getExternalFilesDir(null)?.let {
-                              File(it, "yaba_crash_error.txt").writeText(report)
+                          e.printStackTrace(PrintWriter(sw))
+                          val msg = "=== YABA CRASH (${Date()}) ===\\nThread: ${t.name}\\n$sw\\n"
+                          appCtx.getExternalFilesDir(null)?.let { File(it, "yaba_crash_error.txt").writeText(msg) }
+                          val cm = appCtx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                          cm?.setPrimaryClip(ClipData.newPlainText("YabaCrash", msg))
+                          val i = Intent(appCtx, CrashActivity::class.java).apply {
+                              putExtra("error", msg)
+                              addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                           }
+                          appCtx.startActivity(i)
+                          Thread.sleep(800)
                       } catch (_: Throwable) {}
-                      defaultHandler?.uncaughtException(thread, throwable)
+                      def?.uncaughtException(t, e)
                   }
                   return true
               }
@@ -136,32 +139,42 @@ jobs:
               override fun delete(u: Uri, s: String?, sa: Array<out String>?): Int = 0
               override fun update(u: Uri, v: ContentValues?, s: String?, sa: Array<out String>?): Int = 0
           }
-          '''
-          with open("app/src/main/java/org/uoyabause/android/CrashLoggerProvider.kt", "w") as f:
-              f.write(code)
-          PYEOF
+          """
+          a_code = """package org.uoyabause.android
 
-          # Registrar CrashLoggerProvider y desactivar FirebaseInitProvider en AndroidManifest.xml
-          python3 - << 'PYEOF'
+          import android.app.Activity
+          import android.os.Bundle
+          import android.widget.ScrollView
+          import android.widget.TextView
+
+          class CrashActivity : Activity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  val msg = intent.getStringExtra("error") ?: "Error desconocido"
+                  val tv = TextView(this).apply {
+                      text = "Error capturado (copiado al portapapeles y guardado en Android/data/.../files/yaba_crash_error.txt):\\n\\n$msg"
+                      textSize = 12f
+                      setPadding(24, 24, 24, 24)
+                      setTextIsSelectable(true)
+                  }
+                  setContentView(ScrollView(this).apply { addView(tv) })
+              }
+          }
+          """
+          import textwrap
+          open("app/src/main/java/org/uoyabause/android/CrashLoggerProvider.kt", "w").write(textwrap.dedent(p_code))
+          open("app/src/main/java/org/uoyabause/android/CrashActivity.kt", "w").write(textwrap.dedent(a_code))
+          '
+
+          # Registrar CrashLoggerProvider y CrashActivity en AndroidManifest.xml (manteniendo FirebaseInitProvider)
+          python3 -c '
           p = "app/src/main/AndroidManifest.xml"
-          with open(p, "r") as f:
-              txt = f.read()
-          if "xmlns:tools" not in txt:
-              txt = txt.replace("<manifest ", '<manifest xmlns:tools="http://android.com" ', 1)
-          providers = """    <provider
-                  android:name="org.uoyabause.android.CrashLoggerProvider"
-                  android:authorities="${applicationId}.crashlogger"
-                  android:exported="false" />
-              <provider
-                  android:name="com.google.firebase.provider.FirebaseInitProvider"
-                  android:authorities="${applicationId}.firebaseinitprovider"
-                  tools:node="remove" />
-          </application>"""
+          txt = open(p).read()
+          ins = "    <activity android:name=\"org.uoyabause.android.CrashActivity\" android:exported=\"false\" />\n    <provider android:name=\"org.uoyabause.android.CrashLoggerProvider\" android:authorities=\"${applicationId}.crashlogger\" android:exported=\"false\" />\n</application>"
           if "CrashLoggerProvider" not in txt:
-              txt = txt.replace("</application>", providers, 1)
-          with open(p, "w") as f:
-              f.write(txt)
-          PYEOF
+              txt = txt.replace("</application>", ins, 1)
+              open(p, "w").write(txt)
+          '
 
           if [ -d "app" ] && [ ! -f "app/google-services.json" ]; then
             printf '{"project_info":{"project_number":"123456789000","project_id":"yabasanshiro-dummy","storage_bucket":"https://appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:123456789000:android:0000000000000000","android_client_info":{"package_name":"org.devmiyax.yabasanshioro2.pro"}},"api_key":[{"current_key":"AIzaSyDummyKeyForBuildOnly000000000000"}]}],"configuration_version":"1"}\n' > app/google-services.json
