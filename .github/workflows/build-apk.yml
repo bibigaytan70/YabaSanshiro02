@@ -37,7 +37,7 @@ jobs:
           python3 -c 'import re; p="yabause/src/retroachievements/CMakeLists.txt"; txt=open(p).read(); rep="file(GLOB_RECURSE RCHEEVOS_SRCS \"${CMAKE_CURRENT_SOURCE_DIR}/rcheevos/src/*.c\")\nlist(FILTER RCHEEVOS_SRCS EXCLUDE REGEX \"libretro\")\nadd_library(rcheevos STATIC ${RCHEEVOS_SRCS})"; txt2=re.sub(r"add_library\s*\(\s*rcheevos\b.*?\)", rep, txt, count=1, flags=re.S); open(p,"w").write(txt2)'
 
           # 2. Actualizar nombres de API de rcheevos en todo el proyecto (retroachievements + jni)
-          for f in "$YABAUSE_ROOT/src/retroachievements/"*.cpp "$YABAUSE_ROOT/src/retroachievements/"*.h "$GRADLE_DIR/jni/"*.cpp; do
+          for f in "$YABAUSE_ROOT/src/retroachievements/"*.cpp "$GRADLE_DIR/jni/"*.cpp; do
             if [ -f "$f" ]; then
               sed -i 's/rc_consoles\.h/rc_systems.h/g' "$f"
               sed -i 's/RC_CONSOLE_SATURN/RC_SYSTEM_SATURN/g' "$f"
@@ -71,7 +71,7 @@ jobs:
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;25.2.9519653" "cmake;3.22.1"
 
-      - name: Fix CRLF, Force ARMv7 ABI and Build Pro APK
+      - name: Fix CRLF, Inject Crash TXT Logger, Force ARMv7 and Build Pro APK
         run: |
           GRADLE_DIR="yabause/src/android"
           cd "$GRADLE_DIR"
@@ -95,6 +95,73 @@ jobs:
               sed -i 's/defaultConfig {/defaultConfig {\n        buildConfigField "int", "MAX_FREE_GAMES", "999"\n        buildConfigField "String", "GOOGLE_DEVICE_CLIENT_ID", "\\"dummy-client-id\\""\n        buildConfigField "String", "GOOGLE_DEVICE_CLIENT_SECRET", "\\"dummy-client-secret\\""/' app/build.gradle
             fi
           fi
+
+          # Inyectar ContentProvider que registra cualquier crash en /sdcard/Download/yaba_crash_error.txt
+          mkdir -p app/src/main/java/org/uoyabause/android
+          python3 - << 'PYEOF'
+          code = '''package org.uoyabause.android
+
+          import android.content.ContentProvider
+          import android.content.ContentValues
+          import android.database.Cursor
+          import android.net.Uri
+          import android.os.Environment
+          import java.io.File
+          import java.io.PrintWriter
+          import java.io.StringWriter
+          import java.util.Date
+
+          class CrashLoggerProvider : ContentProvider() {
+              override fun onCreate(): Boolean {
+                  val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+                  Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+                      try {
+                          val sw = StringWriter()
+                          throwable.printStackTrace(PrintWriter(sw))
+                          val report = "=== YABA CRASH (${Date()}) ===\\nThread: ${thread.name}\\n$sw\\n"
+                          val dlDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                          dlDir.mkdirs()
+                          File(dlDir, "yaba_crash_error.txt").writeText(report)
+                          context?.getExternalFilesDir(null)?.let {
+                              File(it, "yaba_crash_error.txt").writeText(report)
+                          }
+                      } catch (_: Throwable) {}
+                      defaultHandler?.uncaughtException(thread, throwable)
+                  }
+                  return true
+              }
+              override fun query(u: Uri, p: Array<out String>?, s: String?, sa: Array<out String>?, so: String?): Cursor? = null
+              override fun getType(u: Uri): String? = null
+              override fun insert(u: Uri, v: ContentValues?): Uri? = null
+              override fun delete(u: Uri, s: String?, sa: Array<out String>?): Int = 0
+              override fun update(u: Uri, v: ContentValues?, s: String?, sa: Array<out String>?): Int = 0
+          }
+          '''
+          with open("app/src/main/java/org/uoyabause/android/CrashLoggerProvider.kt", "w") as f:
+              f.write(code)
+          PYEOF
+
+          # Registrar CrashLoggerProvider y desactivar FirebaseInitProvider en AndroidManifest.xml
+          python3 - << 'PYEOF'
+          p = "app/src/main/AndroidManifest.xml"
+          with open(p, "r") as f:
+              txt = f.read()
+          if "xmlns:tools" not in txt:
+              txt = txt.replace("<manifest ", '<manifest xmlns:tools="http://android.com" ', 1)
+          providers = """    <provider
+                  android:name="org.uoyabause.android.CrashLoggerProvider"
+                  android:authorities="${applicationId}.crashlogger"
+                  android:exported="false" />
+              <provider
+                  android:name="com.google.firebase.provider.FirebaseInitProvider"
+                  android:authorities="${applicationId}.firebaseinitprovider"
+                  tools:node="remove" />
+          </application>"""
+          if "CrashLoggerProvider" not in txt:
+              txt = txt.replace("</application>", providers, 1)
+          with open(p, "w") as f:
+              f.write(txt)
+          PYEOF
 
           if [ -d "app" ] && [ ! -f "app/google-services.json" ]; then
             printf '{"project_info":{"project_number":"123456789000","project_id":"yabasanshiro-dummy","storage_bucket":"https://appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:123456789000:android:0000000000000000","android_client_info":{"package_name":"org.devmiyax.yabasanshioro2.pro"}},"api_key":[{"current_key":"AIzaSyDummyKeyForBuildOnly000000000000"}]}],"configuration_version":"1"}\n' > app/google-services.json
