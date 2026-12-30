@@ -50,7 +50,7 @@ jobs:
             fi
           done
 
-          # 2. Actualizar las 6 llamadas antiguas de sh2_dynarec.c a memory.h moderno
+          # 2. Actualizar sh2_dynarec.c a memory.h moderno y declarar ww_check arriba de memory.c
           if [ -f "$YABAUSE_ROOT/src/sh2_dynarec/sh2_dynarec.c" ]; then
             sed -i 's/MappedMemoryWriteLong(master_reg\[15\], master_reg\[SR\]);/MappedMemoryWriteLong(master_reg[15], master_reg[SR], NULL);/g' "$YABAUSE_ROOT/src/sh2_dynarec/sh2_dynarec.c"
             sed -i 's/MappedMemoryWriteLong(master_reg\[15\], master_pc);/MappedMemoryWriteLong(master_reg[15], master_pc, NULL);/g' "$YABAUSE_ROOT/src/sh2_dynarec/sh2_dynarec.c"
@@ -58,11 +58,18 @@ jobs:
             sed -i 's/MappedMemoryWriteLong(slave_reg\[15\], slave_pc);/MappedMemoryWriteLong(slave_reg[15], slave_pc, NULL);/g' "$YABAUSE_ROOT/src/sh2_dynarec/sh2_dynarec.c"
             sed -i 's/<< 2));/<< 2), NULL);/g' "$YABAUSE_ROOT/src/sh2_dynarec/sh2_dynarec.c"
           fi
+          if [ -f "$YABAUSE_ROOT/src/memory.c" ]; then
+            sed -i '1s/^\xEF\xBB\xBF//' "$YABAUSE_ROOT/src/memory.c"
+            sed -i '1i void ww_check(unsigned int addr, unsigned int val, int size) {}' "$YABAUSE_ROOT/src/memory.c"
+          fi
 
-          # 3. Compatibilizar CPU ARMv7 en CMakeLists.txt (manteniendo tus arreglos de Vulkan intactos)
+          # 3. Compatibilizar CPU ARMv7 en CMakeLists.txt y enlazar c++fs para NDK r21e
           if [ -f "$YABAUSE_ROOT/src/CMakeLists.txt" ]; then
             sed -i 's/-mcpu=cortex-a15//g' "$YABAUSE_ROOT/src/CMakeLists.txt"
             sed -i 's/-march=armv7ve/-march=armv7-a/g' "$YABAUSE_ROOT/src/CMakeLists.txt"
+          fi
+          if [ -f "$GRADLE_DIR/CMakeLists.txt" ]; then
+            sed -i 's/target_link_libraries(yabause_native/target_link_libraries(yabause_native c++fs/g' "$GRADLE_DIR/CMakeLists.txt"
           fi
 
       - name: Set up JDK 17
@@ -75,6 +82,7 @@ jobs:
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;21.4.7075529" "cmake;3.22.1"
+
       - name: Configure Classic ARMv7 (NDK r21e GNU as + Ari64 Dynarec) and Build Pro APK
         run: |
           GRADLE_DIR="yabause/src/android"
@@ -122,5 +130,6 @@ jobs:
         with:
           name: yabasanshiro-pro-armv7-apk
           path: "yabause/src/android/app/build/outputs/apk/**/*.apk"
+
 
 
