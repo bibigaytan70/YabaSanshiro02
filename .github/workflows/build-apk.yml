@@ -69,7 +69,7 @@ jobs:
             sed -i 's/-march=armv7ve/-march=armv7-a/g' "$YABAUSE_ROOT/src/CMakeLists.txt"
           fi
           if [ -f "$GRADLE_DIR/CMakeLists.txt" ]; then
-            sed -i 's/target_link_libraries(yabause_native/target_link_libraries(yabause_native c++fs/g' "$GRADLE_DIR/CMakeLists.txt"
+            sed -i '1i link_libraries(c++fs)' "$GRADLE_DIR/CMakeLists.txt"
           fi
 
       - name: Set up JDK 17
@@ -130,6 +130,4 @@ jobs:
         with:
           name: yabasanshiro-pro-armv7-apk
           path: "yabause/src/android/app/build/outputs/apk/**/*.apk"
-
-
 
