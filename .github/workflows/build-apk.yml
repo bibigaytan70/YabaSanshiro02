@@ -33,7 +33,7 @@ jobs:
           mkdir -p "$YABAUSE_ROOT/src/retroachievements"
           gh repo clone RetroAchievements/rcheevos "$RCHEEVOS_DIR" -- --depth 1
 
-          # 1. Usar los fuentes reales de rcheevos excluyendo libretro (para que CMake encuentre el target)
+          # 1. Usar los fuentes reales de rcheevos excluyendo libretro
           python3 -c 'import re; p="yabause/src/retroachievements/CMakeLists.txt"; txt=open(p).read(); rep="file(GLOB_RECURSE RCHEEVOS_SRCS \"${CMAKE_CURRENT_SOURCE_DIR}/rcheevos/src/*.c\")\nlist(FILTER RCHEEVOS_SRCS EXCLUDE REGEX \"libretro\")\nadd_library(rcheevos STATIC ${RCHEEVOS_SRCS})"; txt2=re.sub(r"add_library\s*\(\s*rcheevos\b.*?\)", rep, txt, count=1, flags=re.S); open(p,"w").write(txt2)'
 
           for f in "$YABAUSE_ROOT/src/retroachievements/"*.cpp "$YABAUSE_ROOT/src/retroachievements/"*.h "$GRADLE_DIR/jni/"*.cpp; do
@@ -50,9 +50,13 @@ jobs:
             fi
           done
 
-          # 2. Actualizar el recompilador clásico de Ari64 (sh2_dynarec.c) a las firmas modernas de memory.h
+          # 2. Actualizar las 6 llamadas antiguas de sh2_dynarec.c a memory.h moderno
           if [ -f "$YABAUSE_ROOT/src/sh2_dynarec/sh2_dynarec.c" ]; then
-            python3 -c 'import re; p="yabause/src/sh2_dynarec/sh2_dynarec.c"; txt=open(p).read(); txt=re.sub(r"MappedMemoryWriteLong\(([^,\)]+),\s*([^\)]+)\);", r"MappedMemoryWriteLong(\1, \2, NULL);", txt); txt=re.sub(r"MappedMemoryReadLong\(([^\)]+)\);", r"MappedMemoryReadLong(\1, NULL);", txt); open(p,"w").write(txt)'
+            sed -i 's/MappedMemoryWriteLong(master_reg\[15\], master_reg\[SR\]);/MappedMemoryWriteLong(master_reg[15], master_reg[SR], NULL);/g' "$YABAUSE_ROOT/src/sh2_dynarec/sh2_dynarec.c"
+            sed -i 's/MappedMemoryWriteLong(master_reg\[15\], master_pc);/MappedMemoryWriteLong(master_reg[15], master_pc, NULL);/g' "$YABAUSE_ROOT/src/sh2_dynarec/sh2_dynarec.c"
+            sed -i 's/MappedMemoryWriteLong(slave_reg\[15\], slave_reg\[SR\]);/MappedMemoryWriteLong(slave_reg[15], slave_reg[SR], NULL);/g' "$YABAUSE_ROOT/src/sh2_dynarec/sh2_dynarec.c"
+            sed -i 's/MappedMemoryWriteLong(slave_reg\[15\], slave_pc);/MappedMemoryWriteLong(slave_reg[15], slave_pc, NULL);/g' "$YABAUSE_ROOT/src/sh2_dynarec/sh2_dynarec.c"
+            sed -i 's/<< 2));/<< 2), NULL);/g' "$YABAUSE_ROOT/src/sh2_dynarec/sh2_dynarec.c"
           fi
 
           # 3. Compatibilizar CPU ARMv7 en CMakeLists.txt (manteniendo tus arreglos de Vulkan intactos)
@@ -71,8 +75,7 @@ jobs:
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;21.4.7075529" "cmake;3.22.1"
-
-      - name: Configure Classic ARMv7 (NDK r21e + Ari64 Dynarec) and Build Pro APK
+      - name: Configure Classic ARMv7 (NDK r21e GNU as + Ari64 Dynarec) and Build Pro APK
         run: |
           GRADLE_DIR="yabause/src/android"
           cd "$GRADLE_DIR"
@@ -91,9 +94,9 @@ jobs:
             sed -i 's/-mcpu=cortex-a15//g' app/build.gradle
             sed -i 's/-march=armv7ve/-march=armv7-a/g' app/build.gradle
 
-            # Cambiar DYNAREC_DEVMIYAX por el recompilador clásico de Ari64 (SH2_DYNAREC=ON)
+            # Usar el ensamblador GNU clásico de NDK r21e (-fno-integrated-as) para linkage_arm.s y Ari64 Dynarec
             sed -i 's/-DYAB_WANT_DYNAREC_DEVMIYAX=TRUE/-DYAB_WANT_DYNAREC_DEVMIYAX=FALSE/g' app/build.gradle
-            sed -i "s|-DYAB_WANT_ARM7=TRUE|-DYAB_WANT_ARM7=TRUE\", \"-DSH2_DYNAREC=ON\", \"-DYAB_WANT_RETROACHIEVEMENTS=FALSE\", \"-DCMAKE_ASM-ATT_COMPILER=$NDK_CLANG\", \"-DCMAKE_ASM-ATT_FLAGS=-c --target=armv7-none-linux-androideabi21|g" app/build.gradle
+            sed -i "s|-DYAB_WANT_ARM7=TRUE|-DYAB_WANT_ARM7=TRUE\", \"-DSH2_DYNAREC=ON\", \"-DYAB_WANT_RETROACHIEVEMENTS=FALSE\", \"-DCMAKE_ASM-ATT_COMPILER=$NDK_CLANG\", \"-DCMAKE_ASM-ATT_FLAGS=-c -fno-integrated-as --target=armv7-none-linux-androideabi21|g" app/build.gradle
 
             if ! grep -q "ndkVersion" app/build.gradle; then
               sed -i 's/android {/android {\n    ndkVersion "21.4.7075529"/' app/build.gradle
@@ -119,4 +122,5 @@ jobs:
         with:
           name: yabasanshiro-pro-armv7-apk
           path: "yabause/src/android/app/build/outputs/apk/**/*.apk"
+
 
