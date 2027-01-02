@@ -63,13 +63,10 @@ jobs:
             sed -i '1i void ww_check(unsigned int addr, unsigned int val, int size) {}' "$YABAUSE_ROOT/src/memory.c"
           fi
 
-          # 3. Compatibilizar CPU ARMv7 en CMakeLists.txt y enlazar c++fs para NDK r21e
+          # 3. Compatibilizar CPU ARMv7 en CMakeLists.txt
           if [ -f "$YABAUSE_ROOT/src/CMakeLists.txt" ]; then
             sed -i 's/-mcpu=cortex-a15//g' "$YABAUSE_ROOT/src/CMakeLists.txt"
             sed -i 's/-march=armv7ve/-march=armv7-a/g' "$YABAUSE_ROOT/src/CMakeLists.txt"
-          fi
-          if [ -f "$GRADLE_DIR/CMakeLists.txt" ]; then
-            sed -i '1i link_libraries(c++fs)' "$GRADLE_DIR/CMakeLists.txt"
           fi
 
       - name: Set up JDK 17
@@ -82,7 +79,6 @@ jobs:
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;21.4.7075529" "cmake;3.22.1"
-
       - name: Configure Classic ARMv7 (NDK r21e GNU as + Ari64 Dynarec) and Build Pro APK
         run: |
           GRADLE_DIR="yabause/src/android"
@@ -90,6 +86,12 @@ jobs:
 
           find . -type f \( -name "gradlew" -o -name "*.sh" -o -name "*.mk" -o -name "*.gradle" \) -exec sed -i 's/\r$//' {} +
           chmod +x gradlew
+
+          # Enlazar la ruta exacta de libc++fs.a de NDK r21e para ARMv7
+          CXXFS_LIB=$(find "$ANDROID_HOME/ndk/21.4.7075529" -path "*arm*" -name "libc++fs.a" | head -n 1)
+          if [ -n "$CXXFS_LIB" ] && [ -f "CMakeLists.txt" ]; then
+            sed -i "1i link_libraries(\"$CXXFS_LIB\")" CMakeLists.txt
+          fi
 
           NDK_CLANG="$ANDROID_HOME/ndk/21.4.7075529/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
           if [ -f "app/build.gradle" ]; then
@@ -130,4 +132,3 @@ jobs:
         with:
           name: yabasanshiro-pro-armv7-apk
           path: "yabause/src/android/app/build/outputs/apk/**/*.apk"
-
